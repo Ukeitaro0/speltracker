@@ -73,6 +73,7 @@ function connectSync() {
   SYNC.key = key;
   lsSet('st_sync_key', key);
   syncNow();
+  loadTimes();
 }
 function disconnectSync() {
   if (!confirm('Sluta synka den här enheten? Inget raderas, ändringar sparas bara lokalt igen.')) return;
@@ -81,7 +82,7 @@ function disconnectSync() {
   lsSet('st_sync_at', 0);
   render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncNow(); loadSteam(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { syncNow(); loadSteam(); loadTimes(); } });
 
 // ---------- Spelkonton: Steam, Xbox och PlayStation (GET /steam, /xbox, /psn – samma kod som synken) ----------
 // Sparas per enhet i localStorage st_steam / st_xbox / st_psn.

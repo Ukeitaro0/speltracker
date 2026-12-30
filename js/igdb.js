@@ -67,6 +67,7 @@ function addGame(g) {
   openGame(g.id);
   UI.so = true;   // välj status direkt
   renderGame();
+  loadTimes();    // speltid för det nya spelet (times.js)
 }
 
 // Resultatlistan under bibliotekets träffar.

@@ -13,7 +13,8 @@ const errors = [];
   await new Promise(r => setTimeout(r, 800));
   const b = await chromium.launch();
   try {
-    // Mobil
+    // Mobil och dator är oberoende och körs samtidigt
+    const mobil = async () => {
     const m = await b.newContext({ ...devices['iPhone 13'] });
     const p = await m.newPage();
     p.on('pageerror', e => errors.push('mobil: ' + e.message));
@@ -96,6 +97,34 @@ const errors = [];
       body: JSON.stringify({ t: Date.now(), games: [['1', 'Halo Infinite', Math.floor(Date.now() / 1000) - 30 * 3600, 'XboxSeries']] }) }));
     await p.route('https://speltracker.ukeitaro.workers.dev/psn**', r => r.fulfill({ contentType: 'application/json',
       body: JSON.stringify({ t: Date.now(), games: [['CUSA1', 'Halo Infinite', 600, Math.floor(Date.now() / 1000) - 5 * 86400]] }) }));
+    // Speltider: HLTB-fil läses in, IGDB är reserv, egen tid går före
+    const tg = await p.evaluate(() => { const b = GAMES.filter(g => g.s === 'backlog' && !g.r && g.igdb); return b.slice(0, 5).map(g => ({ id: g.id, ig: g.igdb })); });
+    let up = null;
+    await p.route('https://speltracker.ukeitaro.workers.dev/times', r => {
+      if (r.request().method() === 'POST') up = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(up ? { t: 1, games: up.games } : { t: 0, games: {} }) });
+    });
+    await p.route('https://speltracker.ukeitaro.workers.dev/ttb**', r => r.fulfill({ contentType: 'application/json',
+      body: JSON.stringify([{ game_id: tg[2].ig, hastily: 3600, normally: 36000, completely: 18000000, count: 5 }]) }));
+    await p.evaluate(tg => uploadTimes(JSON.stringify({ speltider: 1, t: 1, games: { [tg[0].id]: [23.7, 33.1, 48.2, 3503], [tg[1].id]: [0.4, 1, 1, 9], [tg[3].id]: [472, 1323, 5802, 153] } })), tg);
+    await p.waitForFunction(ig => TIMES.igdb && TIMES.igdb.games[ig], tg[2].ig);
+    const lines = await p.evaluate(tg => tg.map(x => timeLine(GM[x.id]).replace(/\u00a0/g, ' ')), tg);
+    if (lines.join('|') !== 'Speltid ca 24 h · 100 % 48 h|Speltid ca 25 min|Speltid ca 10 h med sidouppdrag||')
+      errors.push('mobil: speltidsraderna fel ' + lines.join('|'));
+    await p.evaluate(() => { setView({ f: 's:backlog', sort: 'time' }); UI.tab = 'lib'; render(); });
+    const ord = await p.evaluate(() => current().arr.slice(0, 3).map(g => g.id));
+    if (ord.join() !== [tg[1].id, tg[2].id, tg[0].id].join()) errors.push('mobil: sortering på speltid fel ' + ord);
+    await p.screenshot({ path: out + '/m20_speltid.png' });
+    await p.evaluate(id => openGame(id), tg[0].id); await p.waitForSelector('#game.open .tid');
+    await p.screenshot({ path: out + '/m20b_speltid_kort.png' });
+    await p.click('[data-act="sub"][data-k="oo"]');
+    await p.fill('[data-act="tid"]', '12,5'); await p.press('[data-act="tid"]', 'Tab');
+    if ((await p.evaluate(id => GM[id].tid, tg[0].id)) !== 12.5) errors.push('mobil: egen tid sparades inte');
+    await p.screenshot({ path: out + '/m20c_speltid_om.png' });
+    await p.fill('[data-act="tid"]', ''); await p.press('[data-act="tid"]', 'Tab');
+    if (!/^Speltid ca 24/.test(await p.evaluate(id => timeLine(GM[id]), tg[0].id))) errors.push('mobil: egen tid gick inte att ta bort');
+    await p.evaluate(() => closeGame()); await p.waitForTimeout(300);
+    await p.evaluate(() => { setView({ f: 'all', sort: 'add' }); UI.tab = 'more'; render(); });
     await p.evaluate(() => loadSteam(true)); await p.waitForFunction(() => ACC.steam && ACC.xbox && ACC.psn);
     const halo = await p.evaluate(() => { const g = GAMES.find(x => x.n === 'Halo Infinite'); return g && steamLine(g); });
     if (halo !== 'Senast spelad i går på Xbox · 10\u00a0h på PlayStation') errors.push('mobil: xboxraden fel: ' + halo);
@@ -203,7 +232,8 @@ const errors = [];
     if (after[2] !== before[0] || after[0] !== before[1]) errors.push('mobil: dra-för-att-flytta fungerade inte ' + after.slice(0, 3) + ' / ' + before.slice(0, 3));
     const patch = await p.evaluate(() => localStorage.getItem('st_patch_v1'));
     if (!patch || !patch.includes('"s":"paused"')) errors.push('ändringen sparades inte');
-    // Dator
+    };
+    const dator = async () => {
     const d = await b.newContext({ viewport: { width: 1440, height: 900 } });
     const q = await d.newPage();
     q.on('pageerror', e => errors.push('dator: ' + e.message));
@@ -225,6 +255,8 @@ const errors = [];
     await q.click('#side [data-f="l:l11"]');
     await q.click('.card');
     await q.screenshot({ path: out + '/d2_spelkort.png' });
+    };
+    await Promise.all([mobil(), dator()]);
   } finally {
     await b.close(); srv.kill();
   }

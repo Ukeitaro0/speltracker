@@ -154,6 +154,7 @@ const ACTIONS = {
   synckey: () => connectSync(),
   syncnow: () => { syncNow(); renderBody(); },
   steamnow: () => { toast('Hämtar från Steam, Xbox och PlayStation…'); loadSteam(true); },
+  timesup: () => pickTimesFile(),   // times.js
   syncoff: () => disconnectSync(),
   export: () => {
     const txt = JSON.stringify({ speltracker: BUILD, patch: PATCH });
@@ -197,6 +198,11 @@ document.addEventListener('change', e => {
       pl.sort((a, c) => a.y - c.y);
       setPl(g, pl, L => { if (!pl.some(z => z.y === old)) dropFromYear(L, g.id, old); addToYear(L, g.id, x.y); });
     }
+  }
+  if (act === 'tid') {   // egen speltid; "12,5" går bra, tomt = använd HLTB/IGDB igen
+    const h = parseFloat(t.value.replace(',', '.')), v = h > 0 ? Math.round(h * 10) / 10 : null;
+    if (v !== (g.tid || null)) setGame(g.id, { tid: v }); else t.value = v ? dec1(v) : '';
+    return;
   }
   if (act === 'note') {
     const v = t.value.trim();

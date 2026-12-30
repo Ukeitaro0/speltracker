@@ -51,7 +51,7 @@ const COVERS = ['#3F5A52', '#4A4A6E', '#5C4A5E', '#6A5340', '#3E5A6E', '#5A5E3C'
   '#6A4450', '#40604A', '#55506A', '#4A5A66', '#6A5A46', '#3F5F62'];
 const RATE = ['', 'Dåligt', 'Sådär', 'Bra', 'Riktigt bra', 'Kanonspel!'];
 const SORTS = [['add', 'Senast tillagd'], ['name', 'Namn'], ['rating', 'Betyg'],
-  ['cr', 'Kritikerbetyg'], ['rel', 'Utgivning'], ['last', 'Senast spelad']];
+  ['cr', 'Kritikerbetyg'], ['rel', 'Utgivning'], ['last', 'Senast spelad'], ['time', 'Speltid, kortast först']];
 const NOWY = new Date().getFullYear();
 const YEAR_LIST = /^played (\d{4})$/i;   // årslistor heter "played 2025"
 const IGDB_IMG = 'https://images.igdb.com/igdb/image/upload/';
@@ -100,7 +100,7 @@ function listGroups() {
 }
 
 // ---------- Bygga biblioteket ----------
-const PATCH_KEYS = ['s', 'r', 'p', 'note', 'pl'];
+const PATCH_KEYS = ['s', 'r', 'p', 'note', 'pl', 'tid'];   // tid = egen speltid i timmar (null = ingen)
 const EMPTY = { note: '', pl: [] };
 
 // Tar bort lokala ändringar som redan finns i grundfilen (efter att Claude slagit ihop dem).
@@ -253,7 +253,8 @@ function sortGames(arr) {
     cr: (a, b) => ((b.cr || 0) - (a.cr || 0)) || cmpName(a, b),
     rel: (a, b) => (b.rel || '').localeCompare(a.rel || '') || cmpName(a, b),
     add: (a, b) => (b.add || '').localeCompare(a.add || '') || cmpName(a, b),
-    last: (a, b) => (((lastPlayed(b) || {}).t || 0) - ((lastPlayed(a) || {}).t || 0)) || cmpName(a, b)   // sync.js
+    last: (a, b) => (((lastPlayed(b) || {}).t || 0) - ((lastPlayed(a) || {}).t || 0)) || cmpName(a, b),   // sync.js
+    time: (a, b) => (timeOf(a).h || Infinity) - (timeOf(b).h || Infinity) || cmpName(a, b)   // times.js; spel utan tid sist
   };
   return arr.slice().sort(by[s] || by.add);
 }

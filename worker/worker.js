@@ -17,6 +17,9 @@
 //                           Inofficiellt (samma väg som Sonys app). Kräver Secret PSN_NPSSO: logga in på
 //                           playstation.com och öppna https://ca.account.sony.com/api/v1/ssocookie – värdet "npsso".
 //                           Gäller ungefär två månader, sedan måste det bytas.
+// GET /times              → speltider från HowLongToBeat som Robin läst in: {t, games: {spelId: [story, +sido, 100 %, antal]}}.
+// POST /times             → spara en ny sådan fil (tools/hltb_times.py). Båda med samma Authorization som /sync.
+// GET /ttb?ids=1,2,3      → IGDB:s speltider (sekunder) för kända IGDB-id, reserv för spel som HLTB-filen saknar.
 
 const ALLOWED = ['https://ukeitaro0.github.io'];
 const FIELDS = 'fields name,first_release_date,cover.image_id,platforms.abbreviation,genres.name,involved_companies.company.name,involved_companies.developer,aggregated_rating,rating,collections.name;';
@@ -36,8 +39,8 @@ async function token(env) {
   return tok;
 }
 
-async function igdb(env, body) {
-  const r = await fetch('https://api.igdb.com/v4/games', {
+async function igdb(env, body, what = 'games') {
+  const r = await fetch('https://api.igdb.com/v4/' + what, {
     method: 'POST',
     headers: { 'Client-ID': env.TWITCH_CLIENT_ID, 'Authorization': 'Bearer ' + await token(env), 'Accept': 'application/json' },
     body,
@@ -178,6 +181,24 @@ async function account(req, env, cors, url, k, fetcher) {
   return json(await fetcher(env), cors);
 }
 
+// ---------- Speltider (HowLongToBeat) ----------
+async function times(req, env, cors) {
+  if (!env.SYNC_KEY || !env.DB) return json({ error: 'Synken är inte uppsatt (SYNC_KEY eller DB saknas)' }, cors, 500);
+  const auth = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/, '');
+  if (!same(auth, env.SYNC_KEY)) return json({ error: 'Fel synkkod' }, cors, 401);
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => null);
+    if (!b || !b.speltider || !b.games || typeof b.games !== 'object' || !Object.keys(b.games).length)
+      return json({ error: 'Det är inte en speltidsfil' }, cors, 400);
+    const data = { t: Number(b.t) || Date.now(), games: b.games };
+    await saveStore(env, 'times', data);
+    return json(data, cors);
+  }
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS store (k TEXT PRIMARY KEY, v TEXT NOT NULL, t INTEGER NOT NULL)').run();
+  const row = await env.DB.prepare('SELECT v FROM store WHERE k = ?').bind('times').first();
+  return json(row ? JSON.parse(row.v) : { t: 0, games: {} }, cors);
+}
+
 function json(data, cors, status = 200, cache = '') {
   const h = { ...cors, 'Content-Type': 'application/json; charset=utf-8' };
   if (cache) h['Cache-Control'] = cache;
@@ -197,6 +218,7 @@ export default {
       if (url.pathname === '/steam') return await account(req, env, cors, url, 'steam', steamFetch);
       if (url.pathname === '/xbox') return await account(req, env, cors, url, 'xbox', xboxFetch);
       if (url.pathname === '/psn') return await account(req, env, cors, url, 'psn', psnFetch);
+      if (url.pathname === '/times') return await times(req, env, cors);
       if (!env.TWITCH_CLIENT_ID || !env.TWITCH_CLIENT_SECRET) return json({ error: 'Hemligheterna saknas i Cloudflare' }, cors, 500);
       if (url.pathname === '/search') {
         const q = (url.searchParams.get('q') || '').replace(/["\\]/g, '').trim().slice(0, 100);
@@ -207,6 +229,12 @@ export default {
         const ids = (url.searchParams.get('ids') || '').split(',').map(Number).filter(n => n > 0).slice(0, 500);
         if (!ids.length) return json([], cors);
         return json(await igdb(env, `where id = (${ids.join(',')}); ${FIELDS} limit 500;`), cors, 200, 'public, max-age=86400');
+      }
+      if (url.pathname === '/ttb') {
+        const ids = (url.searchParams.get('ids') || '').split(',').map(Number).filter(n => n > 0).slice(0, 500);
+        if (!ids.length) return json([], cors);
+        return json(await igdb(env, `fields game_id,hastily,normally,completely,count; where game_id = (${ids.join(',')}); limit 500;`, 'game_time_to_beats'),
+          cors, 200, 'public, max-age=86400');
       }
       return json({ ok: true, app: 'speltracker', twitch: (await token(env)) ? 'ok' : 'fel',
         sync: env.SYNC_KEY && env.DB ? 'ok' : 'ej uppsatt', steam: env.STEAM_KEY && env.STEAM_ID ? 'ok' : 'ej uppsatt',

@@ -35,7 +35,7 @@ function card(g, rank) {
       <span class="ct">${esc(g.n)}</span>${g.par ? '<span class="dlcb">Tillägg</span>' : ''}`)}
     <span class="nm">${esc(g.n)}</span>
     <span class="meta">
-      ${g.r ? `<span class="stars" title="${RATE[g.r]}">${stars(g.r)}</span>` : '<span></span>'}
+      ${g.r ? `<span class="stars" title="${RATE[g.r]}">${stars(g.r)}</span>` : timeTag(g)}
       <span class="mr">${critic}${[...new Set(plats(g).map(p => platInfo(p).icon))].slice(0, 3).map(x => ico(x, 16)).join('')}</span>
     </span>
   </button>`;
@@ -223,6 +223,7 @@ function moreBody() {
         ? row('syncnow', 'Synka nu', syncStatus()) + row('syncoff', '<span class="mute">Sluta synka den här enheten</span>')
         : row('synckey', 'Koppla synk', 'Av')}
       ${SYNC.key ? row('steamnow', 'Hämta speltid nu', esc(steamStatus())) : ''}
+      ${SYNC.key ? row('timesup', 'Speltider från HLTB', esc(timesStatus())) : ''}
     </div>
     <div class="sect">Ändringar</div>
     <div class="panel rows">
@@ -377,7 +378,7 @@ function renderGame() {
   const parent = g.par && GM[g.par] ? `<button class="partof" data-act="game" data-id="${g.par}">Tillägg till <b>${esc(GM[g.par].n)}</b></button>` : '';
   const hero = `<div class="ghero">
       ${g.cov ? `<button class="cbtn" data-act="big" aria-label="Visa omslaget stort">${cover(g)}</button>` : cover(g, `<span class="ct">${esc(g.n)}</span>`)}
-      <div class="gt"><h1>${esc(g.n)}</h1><span class="mute">${sub}</span>${parent}${steamLine(g) ? `<span class="played">${steamLine(g)}</span>` : ''}${series}</div>
+      <div class="gt"><h1>${esc(g.n)}</h1><span class="mute">${sub}</span>${timeLine(g) ? `<span class="tid">${ico('clock', 14)}${timeLine(g)}</span>` : ''}${parent}${steamLine(g) ? `<span class="played">${steamLine(g)}</span>` : ''}${series}</div>
     </div>`;
   let main;
   if (UI.sub) {
@@ -385,7 +386,7 @@ function renderGame() {
     const info = UI.sub === 'dl' ? ` · ${dlcHave(g)} av ${g.dlc.length} i biblioteket` : '';
     main = `<div class="gtop"><button class="icon round" data-act="back" aria-label="Tillbaka">${ico('back', 22)}</button></div>
       ${hero}<div class="gsub"><h2>${SUBS[UI.sub]}</h2><span class="mute">${esc(g.n)}${info}</span></div>
-      <div class="box${UI.sub === 'dl' ? '' : ' pad'}">${body}</div>`;
+      ${UI.sub === 'oo' ? timeBox(g) : ''}<div class="box${UI.sub === 'dl' ? '' : ' pad'}">${body}</div>`;
   } else {
     const inL = LISTS.filter(l => l.ids.includes(g.id)).map(l => esc(l.name));
     const pl = g.pl || [];

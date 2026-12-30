@@ -5,7 +5,7 @@ Användning: python3 tools/merge_patch.py patch.json
 """
 import json, sys
 
-FIELDS = ('s', 'r', 'p', 'note', 'pl')
+FIELDS = ('s', 'r', 'p', 'note', 'pl', 'tid')
 
 def main(src, dst='data/library.json'):
     patch = json.load(open(src, encoding='utf-8'))['patch']
@@ -23,6 +23,8 @@ def main(src, dst='data/library.json'):
                 g[k] = f[k]; changed += 1
         if g.get('note') == '':
             g.pop('note')
+        if g.get('tid', 0) is None:
+            g.pop('tid')
         if g.get('pl') == []:
             g.pop('pl')
         # Plattform satt utan genomspelningar i patchen (äldre appversion): fyll i där plattform saknas.

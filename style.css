@@ -296,4 +296,12 @@ button.ror{width:100%}
 .partof{margin-top:8px;min-height:32px;font-size:14px;color:var(--mute);text-align:left}
 .partof b{color:var(--text);font-weight:600;text-decoration:underline;text-decoration-color:var(--staroff);text-underline-offset:3px}
 .cover>.dlcb{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:9px;background:rgba(10,14,13,.72);color:var(--text);font-size:11px;font-weight:600}
+.gt .tid{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;color:var(--mute)}
+.gt .tid svg{flex:none}
+.tt{font-size:13px;display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;color:var(--text)}
+.tt svg{flex:none;color:var(--mute)}
+.thead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 2px;font-size:13px;color:var(--mute)}
+.thead span:first-child{display:flex;align-items:center;gap:6px}
+.tidin{width:130px;min-height:44px;background:none;border:0;outline:none;color:var(--text);font:inherit;font-size:16px;text-align:right}
+.tidin::placeholder{color:var(--mute)}
 .gt .played{margin-top:8px;font-size:13px;color:var(--mute)}
