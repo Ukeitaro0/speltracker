@@ -230,6 +230,10 @@ const errors = [];
     await p.screenshot({ path: out + '/m13_ordning.png' });
     const after = await p.evaluate(() => current().arr.map(g => g.id));
     if (after[2] !== before[0] || after[0] !== before[1]) errors.push('mobil: dra-för-att-flytta fungerade inte ' + after.slice(0, 3) + ' / ' + before.slice(0, 3));
+    // Ett tillagt spel som sedan förts in i grundfilen får inte visas dubbelt
+    const dup = await p.evaluate(() => { const n = GAMES.length; PATCH.add.push(Object.assign({}, BASE.games[0])); rebuild();
+      const m = GAMES.length; PATCH.add.pop(); rebuild(); return m - n; });
+    if (dup) errors.push('mobil: spel i både grundfil och lokala tillägg dubblerades');
     const patch = await p.evaluate(() => localStorage.getItem('st_patch_v1'));
     if (!patch || !patch.includes('"s":"paused"')) errors.push('ändringen sparades inte');
     };

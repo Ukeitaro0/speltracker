@@ -152,7 +152,8 @@ function dxToGames() {
 function rebuild() {
   dxToGames();
   const del = PATCH.del || {}, pg = PATCH.g || {};
-  GAMES = BASE.games.concat(PATCH.add || []).filter(g => !(del[g.id] > 0)).map(g => {   // del < 0 = återställt
+  const inBase = new Set(BASE.games.map(g => g.id));   // tillagda spel som sedan förts in i grundfilen ska inte dubbleras
+  GAMES = BASE.games.concat((PATCH.add || []).filter(g => !inBase.has(g.id))).filter(g => !(del[g.id] > 0)).map(g => {   // del < 0 = återställt
     const m = Object.assign({}, g, pg[g.id] || {});
     if (pg[g.id] && 's' in pg[g.id]) delete m.cf;
     return m;

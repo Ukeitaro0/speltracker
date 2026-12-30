@@ -24,6 +24,12 @@ MANUAL = {
     'The Walking Dead: Season Two': 15343, 'Unheard': 64684, "Deadly Premonition: Director's Cut": 2351,
     'Heroes of Might & Magic III: HD Edition': 4425,
     'The Walking Dead': 10250, 'Mega Man III': 5828, 'Call of Duty: Warzone': 75852,
+    "The Elder Scrolls IV: Oblivion - Mehrunes' Razor": 9855, 'The Elder Scrolls IV: Oblivion - The Vile Lair': 69497,
+    "The Elder Scrolls IV: Oblivion - The Wizard's Tower": 69494, "The Elder Scrolls IV: Oblivion - Fighter's Stronghold": 69493,
+    'Tex Murphy: The Pandora Directive': 10127, 'Scarlet Hollow': 83809,
+    'The Elder Scrolls IV: Oblivion - The Orrery': 9856, 'The Elder Scrolls IV: Oblivion - The Thieves Den': 69495,
+    'Final Fantasy VII Remake Intergrade': 57686, 'Slay the Princess: The Pristine Cut': 118130,
+    'Donkey Kong': 2681, 'The Long Dark': 21471, 'Little Alchemy 2': 67330,
 }
 ROMAN = {'ii': '2', 'iii': '3', 'iv': '4', 'v': '5', 'vi': '6', 'vii': '7', 'viii': '8', 'ix': '9',
          'xi': '11', 'xii': '12', 'xiii': '13'}
@@ -49,11 +55,12 @@ def main(src, dst):
             return abs(ry - y) if y and ry else 50
         c = by_key.get(key(g['n']), [])
         r = by_id.get(MANUAL.get(g['n'])) or (min(c, key=lambda r: (off(r) > 1, -int(r['all_styles_polled'] or 0))) if c else None)
+        if r and g['n'] not in MANUAL and 1 < off(r) and (off(r) < 50 or not y):
+            print('hoppar över, annat år:', g['n'], y or 'utan år', '→', r['release_year'])
+            r = None
         t = r and [hours(r['main_story'], r['single_player']), hours(r['main_plus_sides']), hours(r['completionist'])]
         if not t or not any(t):
             missing.append(g['n']); continue
-        if g['n'] not in MANUAL and 1 < off(r) < 50:
-            print('annat år:', g['n'], y, '→', r['release_year'])
         out[g['id']] = t + [int(r['all_styles_polled'] or 0)]
     json.dump({'speltider': 1, 't': int(time.time() * 1000), 'games': out}, open(dst, 'w'), separators=(',', ':'))
     print(len(out), 'spel med tid. Saknas:', len(missing), '–', '; '.join(missing))
