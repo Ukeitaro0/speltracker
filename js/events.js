@@ -157,7 +157,7 @@ const ACTIONS = {
   timesup: () => pickTimesFile(),   // times.js
   syncoff: () => disconnectSync(),
   export: () => {
-    const txt = JSON.stringify({ speltracker: BUILD, patch: PATCH });
+    const txt = JSON.stringify({ speltracker: BUILD, patch: pending() });
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
       .then(() => toast('Kopierat. Klistra in i chatten med Claude.'), () => { prompt('Kopiera texten:', txt); });
   },

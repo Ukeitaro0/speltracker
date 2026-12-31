@@ -169,6 +169,18 @@ function rebuild() {
   GAMES.forEach(g => (g.ser || []).forEach(s => { SERIES[s] = (SERIES[s] || 0) + 1; }));
 }
 
+// Lokala ändringar som ännu inte finns i grundfilen (det som "Kopiera ändringar" tar med).
+function pending() {
+  const base = new Set(BASE.games.map(g => g.id)), del = PATCH.del || {}, out = { g: {}, add: [], del: {}, lists: null };
+  out.add = (PATCH.add || []).filter(g => !base.has(g.id) && !(del[g.id] > 0));
+  const added = new Set(out.add.map(g => g.id));
+  Object.entries(PATCH.g || {}).forEach(([id, f]) => { if ((base.has(id) || added.has(id)) && !(del[id] > 0)) out.g[id] = f; });
+  Object.entries(del).forEach(([id, t]) => { if (t > 0 && base.has(id)) out.del[id] = t; });
+  const flat = L => JSON.stringify(L.map(l => [l.id, l.name, l.ids.filter(id => GM[id])]));
+  if (PATCH.lists && flat(PATCH.lists) !== flat(BASE.lists)) { out.lists = PATCH.lists; out.lt = PATCH.lt; }
+  return out;
+}
+
 function save() { lsSet('st_patch_v1', PATCH); rebuild(); render(); syncSoon(); }
 function setGame(id, fields) {
   PATCH.g[id] = Object.assign(PATCH.g[id] || {}, fields, { t: Date.now() });

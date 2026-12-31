@@ -19,6 +19,8 @@
 //                           Gäller ungefär två månader, sedan måste det bytas.
 // GET /times              → speltider från HowLongToBeat som Robin läst in: {t, games: {spelId: [story, +sido, 100 %, antal]}}.
 // POST /times             → spara en ny sådan fil (tools/hltb_times.py). Båda med samma Authorization som /sync.
+// GET /reviews            → användarbetyg: {t, games: {igdbId: [Steams app-id | 0, procent positiva, antal, IGDB-betyg, IGDB-röster]}}.
+// POST /reviews {ids}     → hämta betygen på nytt för de IGDB-id:n (Steam + IGDB) och spara. Samma Authorization som /sync.
 // GET /ttb?ids=1,2,3      → IGDB:s speltider (sekunder) för kända IGDB-id, reserv för spel som HLTB-filen saknar.
 
 const ALLOWED = ['https://ukeitaro0.github.io'];
@@ -199,6 +201,56 @@ async function times(req, env, cors) {
   return json(row ? JSON.parse(row.v) : { t: 0, games: {} }, cors);
 }
 
+// ---------- Användarbetyg (Steam, IGDB som reserv) ----------
+// Steams IStoreBrowseService/GetItems ger betyg för många spel per anrop, utan nyckel.
+// summary_filtered = alla språk, köpta på Steam (samma siffror som butiken visar för alla språk).
+async function steamReviews(apps) {
+  const out = {};
+  for (let i = 0; i < apps.length; i += 50) {
+    const q = { ids: apps.slice(i, i + 50).map(appid => ({ appid })), context: { language: 'english', country_code: 'SE' }, data_request: { include_reviews: true } };
+    const r = await fetch('https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=' + encodeURIComponent(JSON.stringify(q)));
+    if (!r.ok) throw new Error('Steam svarade ' + r.status + ' (betyg)');
+    (((await r.json()).response || {}).store_items || []).forEach(x => {
+      const s = x.reviews && x.reviews.summary_filtered;
+      if (s && s.review_count) out[x.appid] = [s.percent_positive || 0, s.review_count];
+    });
+  }
+  return out;
+}
+async function reviews(req, env, cors) {
+  if (!env.SYNC_KEY || !env.DB) return json({ error: 'Synken är inte uppsatt (SYNC_KEY eller DB saknas)' }, cors, 500);
+  const auth = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/, '');
+  if (!same(auth, env.SYNC_KEY)) return json({ error: 'Fel synkkod' }, cors, 401);
+  const load = async () => {
+    const row = await env.DB.prepare('SELECT v FROM store WHERE k = ?').bind('reviews').first();
+    return row ? JSON.parse(row.v) : { t: 0, games: {} };
+  };
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS store (k TEXT PRIMARY KEY, v TEXT NOT NULL, t INTEGER NOT NULL)').run();
+  if (req.method !== 'POST') return json(await load(), cors);
+  const b = await req.json().catch(() => null);
+  const ids = [...new Set(((b && b.ids) || []).map(Number).filter(n => n > 0))].slice(0, 2000);
+  if (!ids.length) return json({ error: 'Inga spel angivna' }, cors, 400);
+  const apps = {}, ig = {};
+  for (let i = 0; i < ids.length; i += 150) {
+    const part = ids.slice(i, i + 150).join(',');
+    (await igdb(env, `fields game,uid; where external_game_source = 1 & game = (${part}); limit 500;`, 'external_games'))
+      .forEach(x => { if (/^\d+$/.test(x.uid)) (apps[x.game] = apps[x.game] || []).push(+x.uid); });
+    (await igdb(env, `fields rating,rating_count; where id = (${part}); limit 500;`)).forEach(x => { ig[x.id] = x; });
+  }
+  const rev = await steamReviews([...new Set(Object.values(apps).flat())]);
+  const fresh = {};
+  ids.forEach(id => {   // flera app-id för samma spel: det med flest recensioner gäller
+    const best = (apps[id] || []).filter(a => rev[a]).sort((x, y) => rev[y][1] - rev[x][1])[0];
+    const g = ig[id] || {};
+    fresh[id] = [best || 0, best ? rev[best][0] : 0, best ? rev[best][1] : 0, Math.round(g.rating || 0), g.rating_count || 0];
+  });
+  const old = await load();
+  // t = senaste gången hela biblioteket hämtades (b.all); enstaka nya spel flyttar inte fram det.
+  const data = { t: b.all ? Date.now() : old.t, games: { ...old.games, ...fresh } };
+  await saveStore(env, 'reviews', data);
+  return json(data, cors);
+}
+
 function json(data, cors, status = 200, cache = '') {
   const h = { ...cors, 'Content-Type': 'application/json; charset=utf-8' };
   if (cache) h['Cache-Control'] = cache;
@@ -218,6 +270,7 @@ export default {
       if (url.pathname === '/steam') return await account(req, env, cors, url, 'steam', steamFetch);
       if (url.pathname === '/xbox') return await account(req, env, cors, url, 'xbox', xboxFetch);
       if (url.pathname === '/psn') return await account(req, env, cors, url, 'psn', psnFetch);
+      if (url.pathname === '/reviews') return await reviews(req, env, cors);
       if (url.pathname === '/times') return await times(req, env, cors);
       if (!env.TWITCH_CLIENT_ID || !env.TWITCH_CLIENT_SECRET) return json({ error: 'Hemligheterna saknas i Cloudflare' }, cors, 500);
       if (url.pathname === '/search') {

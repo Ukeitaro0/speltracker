@@ -22,6 +22,7 @@ fetch('data/library.json?v=' + BUILD, { cache: 'no-cache' }).then(r => r.json())
   syncNow();
   loadSteam();
   loadTimes();
+  loadReviews();
 }).catch(() => {
   rebuild(); render();
   $('#mbody').innerHTML = '<div class="empty">Kunde inte läsa biblioteket. Kolla nätet och ladda om.</div>';

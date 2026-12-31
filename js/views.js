@@ -210,8 +210,8 @@ function listsBody() {
 function moreBody() {
   const row = (act, label, n, extra = '') => `<button class="nrow" data-act="${act}"${extra}>
       <span class="nl"><span>${label}</span></span>${n === undefined ? '' : `<span class="nc">${n}</span>`}</button>`;
-  const changed = Object.keys(PATCH.g || {}).length + (PATCH.add || []).length
-    + Object.keys(PATCH.del || {}).length + (PATCH.lists ? 1 : 0);
+  const pend = pending();   // bara det som inte redan finns i grundfilen
+  const changed = Object.keys(pend.g).length + pend.add.length + Object.keys(pend.del).length + (pend.lists ? 1 : 0);
   const wipe = `<span style="color:#F4A9B8">${UI.wipe ? 'Tryck igen för att slänga' : 'Släng lokala ändringar'}</span>`;
   return `<div class="panel rows">
       ${row('filter', 'Saknar plattform', GAMES.filter(g => !g.p).length, ' data-f="noplat"')}
@@ -227,7 +227,7 @@ function moreBody() {
     </div>
     <div class="sect">Ändringar</div>
     <div class="panel rows">
-      ${row('export', 'Kopiera ändringar', changed)}
+      ${row('export', 'Kopiera ändringar', changed || 'Allt är inlagt')}
       ${SYNC.key ? '' : row('wipe', wipe)}
     </div>
     <div class="info">${BASE.games.length} spel från Grouvee${BASE.exported ? ' (export ' + esc(BASE.exported.slice(0, 10)) + ')' : ''}.<br>
@@ -261,8 +261,7 @@ function statusPart(g, s) {
     </button>`).join('')}</div>`;
 }
 function ratingPart(g) {
-  const ext = [['IGDB', g.cr], ['User', g.ur]].filter(x => x[1])
-    .map(([l, n]) => `${l} <b style="color:${scoreColor(n)}">${n}</b>`).join(' · ');
+  const ext = [g.cr && scoreTag('IGDB', g.cr), userScore(g)].filter(Boolean).join('');   // userScore i reviews.js
   const starBtns = [1, 2, 3, 4, 5].map(n => `<button data-act="rate" data-n="${n}" aria-label="${n} av 5, ${RATE[n]}"
       title="${RATE[n]}" class="${n <= g.r ? 'on' : ''}">★</button>`).join('');
   return `<div class="row">

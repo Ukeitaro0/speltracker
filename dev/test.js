@@ -17,6 +17,7 @@ const errors = [];
     const mobil = async () => {
     const m = await b.newContext({ ...devices['iPhone 13'] });
     const p = await m.newPage();
+    p.setDefaultTimeout(8000);
     p.on('pageerror', e => errors.push('mobil: ' + e.message));
     await p.goto(URL); await p.waitForSelector('.card');
     await p.screenshot({ path: out + '/m1_bibliotek.png' });
@@ -83,6 +84,15 @@ const errors = [];
       r.fulfill({ contentType: 'application/json', body: JSON.stringify({ patch: merged, t: Date.now() }) });
     });
     await p.click('#tabs [data-tab="more"]');
+    // Användarbetyg: Steam om minst 10 recensioner, annars IGDB med minst 10 röster, annars inget
+    let revAsk = null;
+    const rg = await p.evaluate(() => GAMES.filter(g => g.igdb && g.cr && g.ur).slice(0, 3).map(g => ({ id: g.id, ig: g.igdb })));
+    await p.route('https://speltracker.ukeitaro.workers.dev/reviews', r => {
+      const post = r.request().method() === 'POST';
+      if (post) revAsk = JSON.parse(r.request().postData());
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(post ? { t: Date.now(), games: Object.assign(Object.fromEntries(revAsk.ids.map(i => [i, [0, 0, 0, 0, 0]])),
+        { [rg[0].ig]: [620, 87, 12345, 80, 99], [rg[1].ig]: [1, 100, 4, 82, 17], [rg[2].ig]: [0, 0, 0, 90, 3] }) } : { t: 0, games: {} }) });
+    });
     p.once('dialog', d => d.accept('testkod'));
     await p.click('[data-act="synckey"]');
     await p.waitForFunction(() => SYNC.state === 'ok');
@@ -97,6 +107,13 @@ const errors = [];
       body: JSON.stringify({ t: Date.now(), games: [['1', 'Halo Infinite', Math.floor(Date.now() / 1000) - 30 * 3600, 'XboxSeries']] }) }));
     await p.route('https://speltracker.ukeitaro.workers.dev/psn**', r => r.fulfill({ contentType: 'application/json',
       body: JSON.stringify({ t: Date.now(), games: [['CUSA1', 'Halo Infinite', 600, Math.floor(Date.now() / 1000) - 5 * 86400]] }) }));
+    await p.waitForFunction(() => REV && REV.t > 0);   // hämtas när synken kopplas på
+    if (!revAsk || !revAsk.all || revAsk.ids.length < 600) errors.push('mobil: hela biblioteket efterfrågades inte för betyg');
+    const us = await p.evaluate(rg => rg.map(x => { const d = document.createElement('div'); d.innerHTML = userScore(GM[x.id]); return d.textContent.replace(/\u00a0/g, ' '); }), rg);
+    if (us.join('|') !== 'Steam 87 % (12 tn)|User 82 (17)|') errors.push('mobil: användarbetyg fel ' + us.join('|'));
+    await p.evaluate(id => openGame(id), rg[0].id); await p.waitForSelector('#game.open');
+    await p.screenshot({ path: out + '/m21_steambetyg.png' });
+    await p.evaluate(() => closeGame()); await p.waitForTimeout(300);
     // Speltider: HLTB-fil läses in, IGDB är reserv, egen tid går före
     const tg = await p.evaluate(() => { const b = GAMES.filter(g => g.s === 'backlog' && !g.r && g.igdb); return b.slice(0, 5).map(g => ({ id: g.id, ig: g.igdb })); });
     let up = null;
@@ -230,6 +247,11 @@ const errors = [];
     await p.screenshot({ path: out + '/m13_ordning.png' });
     const after = await p.evaluate(() => current().arr.map(g => g.id));
     if (after[2] !== before[0] || after[0] !== before[1]) errors.push('mobil: dra-för-att-flytta fungerade inte ' + after.slice(0, 3) + ' / ' + before.slice(0, 3));
+    // Kopiera ändringar: bara det som saknas i grundfilen
+    const pend = await p.evaluate(() => { const keep = PATCH, b = BASE.games[0];
+      PATCH = { g: { [b.id]: { r: 1, t: 1 }, borta: { r: 2, t: 1 } }, add: [b, { id: 'ny', n: 'Ny', s: 'backlog' }, { id: 'bort', n: 'B' }], del: { bort: 5, borta: 5 }, lists: JSON.parse(JSON.stringify(BASE.lists)), lt: 1 };
+      const x = pending(); PATCH = keep; return [Object.keys(x.g), x.add.map(g => g.id), Object.keys(x.del), x.lists]; });
+    if (JSON.stringify(pend) !== JSON.stringify([[await p.evaluate(() => BASE.games[0].id)], ['ny'], [], null])) errors.push('mobil: pending fel ' + JSON.stringify(pend));
     // Ett tillagt spel som sedan förts in i grundfilen får inte visas dubbelt
     const dup = await p.evaluate(() => { const n = GAMES.length; PATCH.add.push(Object.assign({}, BASE.games[0])); rebuild();
       const m = GAMES.length; PATCH.add.pop(); rebuild(); return m - n; });
